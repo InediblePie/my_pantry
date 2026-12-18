@@ -1,0 +1,12 @@
+# Merge with compose.yaml: build assets into the image and serve the app with production settings.
+services:
+  web:
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-"]
+    # Remove the development bind mount so the built code/static assets remain authoritative.
+    volumes: !reset []
+    environment:
+      DJANGO_DEBUG: "false"
+    # Restart the household service automatically after failure or a Docker restart.
+    restart: unless-stopped
+  db:
+    restart: unless-stopped

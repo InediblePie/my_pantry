@@ -1,0 +1,33 @@
+# Development defaults. Add compose.production.yaml for Gunicorn, no source mount, and debug off.
+name: household-pantry
+services:
+  web:
+    build: .
+    # Compose supplies secrets/settings at runtime; .env is excluded from the image.
+    env_file: .env
+    # Bind to loopback unless the household server explicitly selects a LAN address.
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+    # Source mount and runserver are for development; migrations are explicit setup/update steps.
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    volumes:
+      - .:/app
+  # Optional bundled database: omit its profile when using an existing PostgreSQL server.
+  db:
+    image: postgres:17-alpine
+    profiles: [database]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pantry}
+      POSTGRES_USER: ${POSTGRES_USER:-pantry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # --wait checks readiness; it does not run application migrations.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+# Named storage survives container replacement; deleting volumes removes database contents.
+volumes:
+  postgres_data:
